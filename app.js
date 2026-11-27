@@ -580,6 +580,12 @@ function findItem(id) {
   }
   return null;
 }
+function openAdd() {
+  $('#a-cat').innerHTML = CATS.map(c => `<option value="${c.k}">${esc(c.name)}</option>`).join('');
+  if (S.filter.cat !== 'all') $('#a-cat').value = S.filter.cat;
+  $('#a-date').value = new Date().toISOString().slice(0, 10);
+  openSheet('#add');
+}
 function setStatus(id, next) {
   const it = findItem(id);
   if (!it) return;
@@ -977,11 +983,8 @@ function wire() {
   };
   $$('[data-close]').forEach(b => b.onclick = closeSheets);
   $('#btn-memo').onclick = () => { openSheet('#memo'); renderMemo(); };
-  $('#btn-add').onclick = () => {
-    $('#a-cat').innerHTML = CATS.map(c => `<option value="${c.k}">${esc(c.name)}</option>`).join('');
-    $('#a-date').value = new Date().toISOString().slice(0, 10);
-    openSheet('#add');
-  };
+  $('#btn-add').onclick = openAdd;
+  $('#btn-add-top').onclick = openAdd;
   $('#add-form').addEventListener('submit', addItem);
   $('#memo-send').onclick = sendMemo;
 
