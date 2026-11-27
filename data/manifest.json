@@ -1,0 +1,51 @@
+{
+ "format": "secretary-hq-manifest",
+ "version": 1,
+ "title": "서현 비서실",
+ "range": {
+  "from": "2026-10-18",
+  "to": "2026-11-27"
+ },
+ "updatedAt": "2026-11-27T16:47:36+00:00",
+ "months": [
+  {
+   "month": "2026-11",
+   "parts": [
+    {
+     "file": "data/2026-11.enc.json",
+     "count": 82,
+     "updatedAt": "2026-11-27T16:47:36+00:00"
+    }
+   ],
+   "counts": {
+    "pending": 32,
+    "done": 47,
+    "discarded": 3
+   }
+  },
+  {
+   "month": "2026-10",
+   "parts": [
+    {
+     "file": "data/2026-10.enc.json",
+     "count": 30,
+     "updatedAt": "2026-11-27T16:47:37+00:00"
+    }
+   ],
+   "counts": {
+    "pending": 3,
+    "done": 27,
+    "discarded": 0
+   }
+  }
+ ],
+ "memo": {
+  "parts": [
+   {
+    "file": "data/memo.enc.json",
+    "count": 0,
+    "updatedAt": "2026-11-27T16:47:37+00:00"
+   }
+  ]
+ }
+}

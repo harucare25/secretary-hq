@@ -1,0 +1,12 @@
+# 평문·키·임시코드는 절대 커밋하지 않는다
+*.plain.json
+plain*.json
+data/plain*
+tempcode*
+*.pem
+.env
+node_modules/
+.DS_Store
+
+__pycache__/
+*.pyc

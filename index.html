@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f7efe2">
+<title>서현 비서실</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="hdr">
+    <div class="hdr-row">
+      <div class="hdr-left">
+        <div class="crest">👑</div>
+        <div class="hdr-txt">
+          <h1>서현 비서실</h1>
+          <p>하루케어 · 대장님 전용</p>
+        </div>
+      </div>
+      <div class="hdr-right">
+        <button id="sync-badge" class="badge locked" type="button" title="동기화 상태">
+          <span class="dot"></span><span id="sync-text">잠김</span>
+        </button>
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="설정">⚙️</button>
+      </div>
+    </div>
+    <div class="hdr-row2">
+      <div class="agents" id="agents"></div>
+      <div class="counts" id="counts"></div>
+    </div>
+  </header>
+
+  <div class="ctrl">
+    <div class="searchbar">
+      <span class="s-ico">🔍</span>
+      <input id="q" type="search" placeholder="대화·할 일 검색 (초유, 전세, 심의…)" autocomplete="off">
+      <button id="q-clear" class="q-clear hidden" type="button" aria-label="지우기">✕</button>
+    </div>
+    <button id="btn-memo" class="primary sm memo-btn" type="button">＋ 새 메모/지시</button>
+  </div>
+
+  <div class="chiprow" id="cat-chips"></div>
+
+  <div class="seg" id="status-seg">
+    <button class="seg-btn active" data-status="pending" type="button">미실행</button>
+    <button class="seg-btn" data-status="done" type="button">실행함</button>
+    <button class="seg-btn" data-status="discarded" type="button">버림</button>
+    <button class="seg-btn" data-status="all" type="button">전체</button>
+  </div>
+
+  <div class="filters">
+    <select id="f-source" class="sel" aria-label="담당">
+      <option value="all">담당 · 전체</option>
+      <option value="오니">오니</option>
+      <option value="그록봇">그록봇</option>
+      <option value="부이">부이</option>
+      <option value="서현님">서현님</option>
+    </select>
+    <select id="f-month" class="sel" aria-label="기간">
+      <option value="all">기간 · 전체</option>
+      <option value="2026-10">2026년 10월</option>
+      <option value="2026-11">2026년 11월</option>
+    </select>
+    <button id="btn-reset" class="ghost-btn" type="button">초기화</button>
+  </div>
+
+  <div id="inbox-banner" class="banner hidden"></div>
+
+  <div id="list" class="list"></div>
+  <p id="list-empty" class="empty hidden">조건에 맞는 항목이 없어요.</p>
+  <button id="btn-add" class="add-line" type="button">＋ 새 항목 직접 추가</button>
+  <div class="spacer"></div>
+</div>
+
+<!-- ── 잠금 ───────────────────────────────────── -->
+<div id="lock" class="overlay">
+  <div class="lock-card">
+    <div class="crest big">🔐</div>
+    <h2>서현 비서실</h2>
+    <p class="lock-sub" id="lock-sub">비밀번호를 입력해 주세요</p>
+    <form id="lock-form" autocomplete="off">
+      <input id="lock-pass" type="password" placeholder="비밀번호" autocomplete="current-password">
+      <button class="primary" type="submit">열기</button>
+    </form>
+    <p id="lock-err" class="err hidden"></p>
+    <p class="lock-foot">데이터는 이 브라우저에서만 복호화됩니다.<br>비밀번호는 어디에도 저장되지 않아요.</p>
+  </div>
+</div>
+
+<!-- ── 내 비밀번호 설정 ───────────────────────── -->
+<div id="onboard" class="overlay hidden">
+  <div class="lock-card">
+    <div class="crest big">🗝️</div>
+    <h2>내 비밀번호 설정</h2>
+    <p class="lock-sub">초기 임시 코드는 지금부터 폐기됩니다.<br>이제부터는 <b>서현님만 아는 비밀번호</b>로 잠깁니다.</p>
+    <form id="onboard-form" autocomplete="off">
+      <input id="np1" type="password" placeholder="새 비밀번호 (10자 이상)" autocomplete="new-password">
+      <input id="np2" type="password" placeholder="한 번 더 입력" autocomplete="new-password">
+      <div class="meter"><div id="meter-bar"></div></div>
+      <p class="hint">영문·숫자·기호를 섞어 12자 이상이면 더 안전해요.<br>잊어버리면 복구가 불가능합니다 — 오니도 모릅니다.</p>
+      <button class="primary" type="submit">설정하고 잠그기</button>
+      <button id="onboard-later" class="ghost-btn wide" type="button">나중에 하기 (임시 코드 유지)</button>
+    </form>
+    <p id="onboard-err" class="err hidden"></p>
+  </div>
+</div>
+
+<!-- ── 설정 시트 ──────────────────────────────── -->
+<div id="sheet" class="sheet-wrap hidden">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h3>설정</h3>
+      <button class="icon-btn" data-close="1" type="button">✕</button>
+    </div>
+
+    <div class="sec">
+      <h4>GitHub 연결</h4>
+      <p class="small">상태를 바꾸면 레포에 바로 커밋됩니다. 최신 SHA를 먼저 조회한 뒤 저장해 충돌을 줄여요. PAT는 이 브라우저에만 저장됩니다.</p>
+      <input id="pat" type="password" placeholder="github_pat_..." autocomplete="off">
+      <div class="row">
+        <button id="pat-save" class="primary sm" type="button">저장</button>
+        <button id="pat-clear" class="ghost-btn" type="button">삭제</button>
+        <button id="push-all" class="ghost-btn" type="button">지금 올리기</button>
+      </div>
+      <p class="small dim" id="pat-state">연결 안 됨</p>
+      <p class="small dim">발급: GitHub → Settings → Developer settings → Fine-grained tokens → 이 레포만 → Contents: Read and write</p>
+    </div>
+
+    <div class="sec">
+      <h4>그록(xAI) 연결</h4>
+      <p class="small">메모 창에서 🟠 그록에게 물으면 답변이 작업실 카드로 들어옵니다. 키는 이 브라우저에만 저장되고 GitHub에는 절대 올라가지 않아요.</p>
+      <input id="xai" type="password" placeholder="xai-..." autocomplete="off">
+      <input id="xai-model" type="text" placeholder="모델 (기본 grok-3-mini)" autocomplete="off">
+      <div class="row">
+        <button id="xai-save" class="primary sm" type="button">저장</button>
+        <button id="xai-clear" class="ghost-btn" type="button">삭제</button>
+      </div>
+      <p class="small dim" id="xai-state">연결 안 됨</p>
+    </div>
+
+    <div class="sec">
+      <h4>비밀번호</h4>
+      <div id="pw-box">
+        <input id="cp1" type="password" placeholder="새 비밀번호 (10자 이상)" autocomplete="new-password">
+        <input id="cp2" type="password" placeholder="한 번 더 입력" autocomplete="new-password">
+        <button id="pw-save" class="ghost-btn" type="button">비밀번호 변경</button>
+      </div>
+      <p class="small dim" id="pw-note"></p>
+    </div>
+
+    <div class="sec">
+      <h4>백업</h4>
+      <p class="small">키스토어(비밀번호로 잠긴 개인키)와 공개키를 내려받아 둘 수 있어요. 잃어버리면 새 기기에서 못 엽니다.</p>
+      <div class="row">
+        <button id="dl-keys" class="ghost-btn" type="button">키스토어 내려받기</button>
+        <button id="dl-pub" class="ghost-btn" type="button">공개키 내려받기</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h4>보안</h4>
+      <div class="row">
+        <button id="btn-lock" class="ghost-btn" type="button">🔒 잠그기</button>
+        <button id="btn-wipe" class="ghost-btn danger" type="button">이 브라우저 흔적 지우기</button>
+      </div>
+      <p class="small dim">“흔적 지우기”는 PAT·키스토어 사본을 이 브라우저에서만 삭제합니다. GitHub 파일은 그대로 남습니다.</p>
+    </div>
+
+    <div class="sec">
+      <h4>구조</h4>
+      <p class="small dim">데이터는 AES-GCM으로 암호화되고 그 열쇠는 RSA-OAEP 공개키로 감싸 저장됩니다. 개인키는 서현님 비밀번호(PBKDF2)로만 풀립니다. 공개 레포에는 암호문만 올라갑니다.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ── 메모·지시 시트 ─────────────────────────── -->
+<div id="memo" class="sheet-wrap hidden">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h3>메모 · 지시</h3>
+      <button class="icon-btn" data-close="1" type="button">✕</button>
+    </div>
+    <p class="small">오니 · 그록봇 · 부이가 함께 보는 짧은 지시 보드예요. 같은 비밀번호로 열면 누구나 읽고 남길 수 있어요.</p>
+
+    <div class="composer card">
+      <div class="modes" id="memo-mode">
+        <button class="mode active" data-mode="memo" type="button">메모</button>
+        <button class="mode" data-mode="grok" type="button">🟠 그록에게</button>
+        <button class="mode" data-mode="vooy" type="button">🔵 부이 붙여넣기</button>
+      </div>
+      <div class="authors" id="memo-authors"></div>
+      <select id="memo-cat" class="sel w100 hidden"></select>
+      <textarea id="memo-text" rows="3" placeholder="예: @오니 내일 아침 브리핑에 공구 마감 수치 넣어줘"></textarea>
+      <div class="composer-foot">
+        <div class="tagbtns" id="memo-tagbtns"></div>
+        <button id="memo-send" class="primary sm" type="button">남기기</button>
+      </div>
+      <p class="small dim" id="memo-hint"></p>
+    </div>
+
+    <div class="chiprow small" id="memo-chips"></div>
+    <div id="memo-list" class="memo-list"></div>
+    <p id="memo-empty" class="empty hidden">아직 남긴 메모가 없어요.</p>
+  </div>
+</div>
+
+<!-- ── 새 항목 시트 ──────────────────────────── -->
+<div id="add" class="sheet-wrap hidden">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h3>새 항목</h3>
+      <button class="icon-btn" data-close="1" type="button">✕</button>
+    </div>
+    <form id="add-form">
+      <label class="lbl">분류</label>
+      <select id="a-cat" class="sel w100"></select>
+      <label class="lbl">날짜</label>
+      <input id="a-date" type="date">
+      <label class="lbl">제목</label>
+      <input id="a-title" type="text" placeholder="한 줄로" maxlength="80">
+      <label class="lbl">요약</label>
+      <textarea id="a-summary" rows="3" placeholder="무슨 대화였고 무엇이 정해졌나"></textarea>
+      <label class="lbl">다음 할 일</label>
+      <input id="a-action" type="text" placeholder="다음에 할 한 가지">
+      <label class="lbl">담당</label>
+      <select id="a-source" class="sel w100">
+        <option>오니</option><option>그록봇</option><option>부이</option><option>서현님</option>
+      </select>
+      <button class="primary" type="submit">추가하기</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

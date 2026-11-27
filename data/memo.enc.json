@@ -1,0 +1,16 @@
+{
+ "format": "secretary-hq-shard",
+ "version": 1,
+ "stage": "bootstrap",
+ "kind": "memo",
+ "month": null,
+ "kdf": {
+  "name": "PBKDF2",
+  "hash": "SHA-256",
+  "iterations": 600000,
+  "salt": "yp7z+HELtcjbhyjAOXIcZQ=="
+ },
+ "iv": "CoSFPFSHacCKiDnM",
+ "box": "jTfXZqXpZwFM2yhoZqbeoju8o5CKm9ehY+KWNEWjTcAhewfdoAWGUY2T2k/j7NhhNSAFoSg1VVkVYtfk",
+ "updatedAt": "2026-11-27T16:47:37+00:00"
+}
