@@ -221,7 +221,22 @@ function toast(msg, actionLabel, actionFn) {
   const b = el.querySelector('.toast-act');
   if (b) b.onclick = () => { el.classList.add('hidden'); if (actionFn) actionFn(); };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 7000);
+}
+
+/* ── 로컬 암호문 캐시 (PAT 없이도 새로고침 후 유지) ── */
+function cacheKey(month) { return 'hq.cache.' + (month || 'memo'); }
+async function preferCache(rec, month) {
+  const raw = lsGet(cacheKey(month));
+  if (!raw || !rec) return rec;
+  try {
+    const cached = JSON.parse(raw);
+    if (!cached) return rec;
+    if (rec.env && rec.env.updatedAt && cached.updatedAt && cached.updatedAt <= rec.env.updatedAt) return rec;
+    const p = await openShard(cached);
+    if (p && Array.isArray(p.items)) { rec.items = p.items; rec.env = cached; S.localUsed = true; }
+  } catch (e) {}
+  return rec;
 }
 
 /* ── 데이터 로드 ────────────────────────────── */
@@ -259,6 +274,7 @@ async function ensureMonth(month) {
   }
   if (!S.months.has(month)) S.months.set(month, { items, env: null, salt: null });
   else S.months.get(month).items = items;
+  await preferCache(S.months.get(month), month);
   S.loading.delete(month);
   render();
   return S.months.get(month);
@@ -282,6 +298,16 @@ async function loadMemo() {
   }
   out.sort((a, b) => (a.at < b.at ? 1 : -1));
   S.memos = out;
+  const raw = lsGet(cacheKey('memo'));
+  if (raw) {
+    try {
+      const cached = JSON.parse(raw);
+      if (cached && (!S.memoEnv || !S.memoEnv.updatedAt || !cached.updatedAt || cached.updatedAt > S.memoEnv.updatedAt)) {
+        const p = await openShard(cached);
+        if (p && Array.isArray(p.messages)) { S.memos = p.messages; S.memoEnv = cached; S.localUsed = true; }
+      }
+    } catch (e) {}
+  }
 }
 
 /* ── 저장 ───────────────────────────────────── */
@@ -309,7 +335,7 @@ async function saveMonth(month, reason) {
     m.parts[0].updatedAt = env.updatedAt;
     m.counts = countStatuses(items);
   }
-  if (!S.pat) { setSync('local'); renderCounts(); return; }
+  if (!S.pat) { lsSet(cacheKey(month), JSON.stringify(env)); setSync('local'); renderCounts(); return; }
   try {
     setSync('saving');
     await queue(() => ghPutSafe(baseFile(month), env, `hq: ${month} ${reason} · ${stamp()}`));
@@ -337,7 +363,7 @@ async function saveMemo(reason) {
     S.manifest.memo.parts[0].count = S.memos.length;
     S.manifest.memo.parts[0].updatedAt = env.updatedAt;
   }
-  if (!S.pat) { setSync('local'); return; }
+  if (!S.pat) { lsSet(cacheKey(null), JSON.stringify(env)); setSync('local'); return; }
   try {
     setSync('saving');
     const file = (S.manifest.memo.parts && S.manifest.memo.parts[0].file) || 'data/memo.enc.json';
@@ -377,16 +403,22 @@ function renderAgents() {
     `<span class="agent"><b>${a.e}</b>${esc(a.n)}</span>`).join('');
 }
 function renderCounts() {
+  const f = S.filter;
   const c = { pending: 0, done: 0, discarded: 0 };
-  (S.manifest.months || []).forEach(m => {
-    const mc = m.counts || {};
-    c.pending += mc.pending || 0; c.done += mc.done || 0; c.discarded += mc.discarded || 0;
-  });
-  const f = S.filter.status;
+  if (f.month && f.month !== 'all' && manifestMonth(f.month)) {
+    const mc = manifestMonth(f.month).counts || {};
+    c.pending = mc.pending || 0; c.done = mc.done || 0; c.discarded = mc.discarded || 0;
+  } else {
+    (S.manifest.months || []).forEach(m => {
+      const mc = m.counts || {};
+      c.pending += mc.pending || 0; c.done += mc.done || 0; c.discarded += mc.discarded || 0;
+    });
+  }
+  const sel = f.status;
   $('#counts').innerHTML =
-    `<button class="cnt ${f === 'pending' ? 'on' : ''}" data-cnt="pending">미실행<b>${c.pending}</b></button>` +
-    `<button class="cnt ${f === 'done' ? 'on' : ''}" data-cnt="done">실행함<b>${c.done}</b></button>` +
-    `<button class="cnt ${f === 'discarded' ? 'on' : ''}" data-cnt="discarded">버림<b>${c.discarded}</b></button>`;
+    `<button class="cnt ${sel === 'pending' ? 'on' : ''}" data-cnt="pending">미실행<b>${c.pending}</b></button>` +
+    `<button class="cnt ${sel === 'done' ? 'on' : ''}" data-cnt="done">실행함<b>${c.done}</b></button>` +
+    `<button class="cnt ${sel === 'discarded' ? 'on' : ''}" data-cnt="discarded">버림<b>${c.discarded}</b></button>`;
   $$('#counts .cnt').forEach(b => b.onclick = () => setFilter({ status: b.dataset.cnt }));
 }
 function renderMonthSelect() {
@@ -723,8 +755,9 @@ async function unlock(pass) {
   }
   S.unlocked = true;
   S.filter.month = newest.month;
+  await preferCache(S.months.get(newest.month), newest.month);
   $('#lock').classList.add('hidden');
-  setSync(S.pat ? 'saved' : 'local');
+  setSync(S.pat ? 'saved' : 'local', S.localUsed ? '로컬 저장(미반영)' : null);
   render();
   if (S.mode === 'bootstrap') $('#onboard').classList.remove('hidden');
 }
@@ -991,6 +1024,7 @@ function wire() {
   $('#btn-lock').onclick = () => { closeSheets(); location.reload(); };
   $('#btn-wipe').onclick = () => {
     lsDel(LS.pat); lsDel(LS.keystore);
+    Object.keys(localStorage).filter(k => k.indexOf('hq.cache.') === 0).forEach(k => lsDel(k));
     toast('이 브라우저의 흔적을 지웠어요. 새로고침합니다.');
     setTimeout(() => location.reload(), 900);
   };
