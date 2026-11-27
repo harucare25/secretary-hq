@@ -738,6 +738,26 @@ async function unlock(pass) {
   const probe = await fetchJSON(baseFile(newest.month));
   if (!probe) throw new Error('금고 파일을 찾을 수 없어요.');
   if (probe.stage === 'bootstrap') {
+    // 이 브라우저에서 이미 비밀번호를 설정했을 수 있음 (PAT 없이 로컬 저장한 경우)
+    const lk = lsGet(LS.keystore);
+    if (lk) {
+      let ks = null, priv = null;
+      try { ks = JSON.parse(lk); priv = await openKeystore(pass, ks); } catch (e) { priv = null; }
+      if (priv) {
+        const cachedRaw = lsGet(cacheKey(newest.month));
+        if (!cachedRaw) throw new Error('이 브라우저에 저장된 목록이 없어요. 초기 코드로 열어 다시 설정해 주세요.');
+        const cached = JSON.parse(cachedRaw);
+        S.mode = 'ready'; S.priv = priv; S.keystore = ks; S.pub = await importPub(ks.publicJwk);
+        const localPayload = await openRsa(cached, priv);
+        S.months.set(newest.month, { items: localPayload.items || [], env: cached, salt: null });
+        await loadMemo();
+        S.unlocked = true; S.localUsed = true; S.filter.month = newest.month;
+        $('#lock').classList.add('hidden');
+        setSync('local', '로컬 저장(미반영)');
+        render(); showSyncBanner();
+        return;
+      }
+    }
     const payload = await openPassword(pass, probe);
     S.mode = 'bootstrap'; S.pass = pass;
     S.months.set(newest.month, { items: payload.items || [], env: probe, salt: probe.kdf.salt });
@@ -1051,7 +1071,9 @@ async function start() {
     S.filter.month = S.manifest.months[0].month;
     const probe = await fetchJSON(baseFile(S.manifest.months[0].month));
     if (probe && probe.stage === 'bootstrap') {
-      $('#lock-sub').innerHTML = '초기 임시 코드를 입력해 주세요';
+      $('#lock-sub').innerHTML = lsGet(LS.keystore)
+        ? '이 기기에서 설정한 비밀번호를 입력해 주세요'
+        : '초기 임시 코드를 입력해 주세요';
     } else {
       $('#lock-sub').innerHTML = '비밀번호를 입력해 주세요';
     }
