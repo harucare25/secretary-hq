@@ -738,12 +738,22 @@ async function loadKeystore() {
 }
 async function completeOnboarding(pass) {
   const { kp, keystore } = await makeKeystore(pass);
-  S.priv = kp.privateKey; S.pub = kp.publicKey; S.keystore = keystore;
-  S.mode = 'ready'; S.pass = null;
-  // 모든 달을 공개키 구조로 다시 잠급니다 (임시 코드 폐기).
   const months = (S.manifest.months || []).map(m => m.month);
+
+  // 1) 임시 코드로 아직 안 불러온 달을 먼저 모두 복호화 (S.pass 유지 상태)
   for (const month of months) {
-    await ensureMonth(month);
+    const rec = await ensureMonth(month);
+    const want = (manifestMonth(month) || {}).parts || [];
+    const expected = want.reduce((n, p) => n + (p.count || 0), 0);
+    if (!rec || (expected > 0 && !rec.items.length)) {
+      throw new Error(month + ' 달을 복호화하지 못했어요. 잠금을 풀고 다시 시도해 주세요.');
+    }
+  }
+
+  S.priv = kp.privateKey; S.pub = kp.publicKey; S.keystore = keystore;
+
+  // 2) 모든 달을 공개키 구조로 다시 잠급니다 (임시 코드 폐기).
+  for (const month of months) {
     const rec = S.months.get(month);
     if (!rec) continue;
     const env = await sealRsa({ schema: 'secretary-hq/month', month, items: rec.items }, S.pub, 'month', month);
@@ -756,6 +766,7 @@ async function completeOnboarding(pass) {
   S.memoEnv = memoEnv;
   S.manifest.memo = { parts: [{ file: 'data/memo.enc.json', count: S.memos.length, updatedAt: memoEnv.updatedAt }] };
   S.manifest.updatedAt = nowISO();
+  S.mode = 'ready'; S.pass = null;
 
   if (!S.pat) {
     lsSet(LS.keystore, JSON.stringify(keystore));
