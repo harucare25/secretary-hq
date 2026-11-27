@@ -745,17 +745,18 @@ async function unlock(pass) {
       try { ks = JSON.parse(lk); priv = await openKeystore(pass, ks); } catch (e) { priv = null; }
       if (priv) {
         const cachedRaw = lsGet(cacheKey(newest.month));
-        if (!cachedRaw) throw new Error('이 브라우저에 저장된 목록이 없어요. 초기 코드로 열어 다시 설정해 주세요.');
-        const cached = JSON.parse(cachedRaw);
-        S.mode = 'ready'; S.priv = priv; S.keystore = ks; S.pub = await importPub(ks.publicJwk);
-        const localPayload = await openRsa(cached, priv);
-        S.months.set(newest.month, { items: localPayload.items || [], env: cached, salt: null });
-        await loadMemo();
-        S.unlocked = true; S.localUsed = true; S.filter.month = newest.month;
-        $('#lock').classList.add('hidden');
-        setSync('local', '로컬 저장(미반영)');
-        render(); showSyncBanner();
-        return;
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          S.mode = 'ready'; S.priv = priv; S.keystore = ks; S.pub = await importPub(ks.publicJwk);
+          const localPayload = await openRsa(cached, priv);
+          S.months.set(newest.month, { items: localPayload.items || [], env: cached, salt: null });
+          await loadMemo();
+          S.unlocked = true; S.localUsed = true; S.filter.month = newest.month;
+          $('#lock').classList.add('hidden');
+          setSync('local', '로컬 저장(미반영)');
+          render(); showSyncBanner();
+          return;
+        }
       }
     }
     const payload = await openPassword(pass, probe);
@@ -820,6 +821,10 @@ async function completeOnboarding(pass) {
   S.manifest.memo = { parts: [{ file: 'data/memo.enc.json', count: S.memos.length, updatedAt: memoEnv.updatedAt }] };
   S.manifest.updatedAt = nowISO();
   S.mode = 'ready'; S.pass = null;
+
+  // PAT 없이 닫아도 새로고침 후 자기 비밀번호로 열 수 있게 로컬 암호문 사본을 남긴다.
+  months.forEach(m => { const rec = S.months.get(m); if (rec && rec.env) lsSet(cacheKey(m), JSON.stringify(rec.env)); });
+  lsSet(cacheKey(null), JSON.stringify(memoEnv));
 
   if (!S.pat) {
     lsSet(LS.keystore, JSON.stringify(keystore));
